@@ -1,0 +1,11 @@
+# Flask web framework
+flask==3.0.0
+
+# PDF rendering – PyMuPDF (prebuilt wheels for Python 3.13 on Windows)
+pymupdf==1.27.2
+
+# Image processing for splitting and JPEG encoding (Python 3.13 compatible)
+Pillow==12.2.0
+
+# HTTP client for LM Studio API
+requests==2.31.0

@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document Parser — LM Studio Vision Pipeline</title>
+    <style>
+        :root {
+            --primary: #3b82f6;
+            --primary-dark: #2563eb;
+            --success: #10b981;
+            --error: #ef4444;
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --border: #334155;
+            --text: #e2e8f0;
+            --text-muted: #94a3b8;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            min-height: 100vh;
+            padding: 2rem 1rem;
+        }
+        .container { max-width: 1000px; margin: 0 auto; }
+        header {
+            text-align: center;
+            margin-bottom: 2.5rem;
+        }
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary) 0%, #8b5cf6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+        .subtitle { color: var(--text-muted); font-size: 1.1rem; }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3);
+        }
+
+        .card-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .form-group { margin-bottom: 1.25rem; }
+        .form-group label {
+            display: block;
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+            color: var(--text);
+            font-size: 0.95rem;
+        }
+        .form-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+        }
+
+        input[type="text"], input[type="number"], textarea {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            font-size: 0.95rem;
+            transition: border-color .2s, box-shadow .2s;
+        }
+        textarea { min-height: 80px; resize: vertical; font-family: monospace; }
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(59,130,246,0.2);
+        }
+
+        .checkbox-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 0;
+            cursor: pointer;
+        }
+        input[type="checkbox"] {
+            width: 1.25rem;
+            height: 1.25rem;
+            accent-color: var(--primary);
+            cursor: pointer;
+        }
+
+        .split-options, .per-page-options {
+            margin-top: 1rem;
+            padding: 1rem;
+            background: rgba(59,130,246,0.05);
+            border-left: 3px solid var(--primary);
+            border-radius: 8px;
+            display: none;
+        }
+        .split-options.visible, .per-page-options.visible {
+            display: block;
+        }
+
+        /* Dropzone */
+        .dropzone {
+            border: 2px dashed var(--border);
+            border-radius: 12px;
+            padding: 3rem 1.5rem;
+            text-align: center;
+            transition: all .3s;
+            cursor: pointer;
+            background: rgba(30,41,59,0.5);
+        }
+        .dropzone.dragover {
+            border-color: var(--primary);
+            background: rgba(59,130,246,0.05);
+            transform: scale(1.01);
+        }
+        .dropzone-icon { font-size: 3rem; margin-bottom: 1rem; opacity: 0.6; }
+        .dropzone-text { font-size: 1.1rem; color: var(--text-muted); margin-bottom: 0.5rem; }
+        .dropzone-hint { font-size: 0.85rem; color: var(--text-muted); opacity: 0.7; }
+        #pdf_file { display: none; }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.85rem 2rem;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all .2s;
+            width: 100%;
+        }
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+        .btn-primary:hover:not(:disabled) {
+            background: var(--primary-dark);
+            transform: translateY(-1px);
+            box-shadow: 0 10px 20px -5px rgba(59,130,246,0.4);
+        }
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .btn-secondary {
+            background: var(--border);
+            color: var(--text);
+        }
+        .btn-secondary:hover { background: #475569; }
+        .btn-small { padding: 0.5rem 1rem; font-size: 0.9rem; width: auto; }
+
+        /* Progress */
+        .progress-container { margin: 1.5rem 0; }
+        .progress-bar {
+            width: 100%;
+            height: 12px;
+            background: var(--bg);
+            border-radius: 6px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), #8b5cf6);
+            border-radius: 6px;
+            transition: width .4s ease;
+            width: 0%;
+        }
+        .progress-text {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-top: 0.5rem;
+        }
+        .status-message {
+            padding: 1rem;
+            border-radius: 8px;
+            margin-top: 1rem;
+            font-weight: 500;
+        }
+        .status-info {
+            background: rgba(59,130,246,0.1);
+            border: 1px solid rgba(59,130,246,0.3);
+            color: #60a5fa;
+        }
+        .status-success {
+            background: rgba(16,185,129,0.1);
+            border: 1px solid rgba(16,185,129,0.3);
+            color: #34d399;
+        }
+        .status-error {
+            background: rgba(239,68,68,0.1);
+            border: 1px solid rgba(239,68,68,0.3);
+            color: #f87171;
+        }
+
+        /* Preview */
+        .preview {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem;
+            font-family: 'Consolas','Monaco',monospace;
+            font-size: 0.85rem;
+            line-height: 1.7;
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .preview pre { margin: 0; }
+
+        /* Results */
+        .results {
+            text-align: center;
+            padding: 2rem;
+            display: none;
+        }
+        .results.visible { display: block; }
+        .results-icon { font-size: 4rem; color: var(--success); margin-bottom: 1rem; }
+        .download-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-top: 1rem;
+            text-decoration: none;
+            padding: 0.85rem 2rem;
+            background: var(--success);
+            color: white;
+            border-radius: 8px;
+            font-weight: 600;
+            transition: transform .2s, box-shadow .2s;
+        }
+        .download-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 20px -5px rgba(16,185,129,0.4); color: white; }
+
+        @media (max-width: 640px) {
+            h1 { font-size: 1.8rem; }
+            .form-row { grid-template-columns: 1fr; }
+            .card { padding: 1rem; }
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .spinner {
+            display: inline-block;
+            width: 1rem;
+            height: 1rem;
+            border: 2px solid transparent;
+            border-top-color: currentColor;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            margin-right: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>Document Parser</h1>
+        <p class="subtitle">Parse research papers with vision‑language AI • Powered by LM Studio</p>
+    </header>
+
+    <main>
+        <!-- Upload Card -->
+        <div class="card">
+            <div class="card-title">📄 Upload PDF</div>
+            <div class="dropzone" id="dropzone">
+                <div class="dropzone-icon">📁</div>
+                <div class="dropzone-text">Drag & drop PDF here or click to browse</div>
+                <div class="dropzone-hint">Maximum size: 100 MB</div>
+            </div>
+            <input type="file" id="pdf_file" accept=".pdf" required>
+        </div>
+
+        <!-- Configuration Card -->
+        <div class="card">
+            <div class="card-title">⚙️ LM Studio Configuration</div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="lm_url">LM Studio URL</label>
+                    <input type="text" id="lm_url" value="http://localhost:1234/v1" placeholder="http://localhost:1234/v1">
+                </div>
+                <div class="form-group">
+                    <label for="model_id">Model ID</label>
+                    <input type="text" id="model_id" value="qwopus3.5-9b-v3" placeholder="e.g., qwopus3.5-9b-v3">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="working_dir">Working Directory</label>
+                    <input type="text" id="working_dir" value="./working_images">
+                </div>
+                <div class="form-group">
+                    <label for="output_path">Output Markdown Path</label>
+                    <input type="text" id="output_path" value="./output.md">
+                </div>
+            </div>
+        </div>
+
+        <!-- Split Options Card -->
+        <div class="card">
+            <div class="card-title">✂️ Page Splitting</div>
+
+            <label class="checkbox-wrapper">
+                <input type="checkbox" id="enable_split" checked>
+                <span>Enable page splitting into strips</span>
+            </label>
+
+            <div class="split-options" id="split_options">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="num_strips">Strips per page (2–6, global default)</label>
+                        <input type="number" id="num_strips" value="3" min="2" max="6">
+                    </div>
+                    <div class="form-group">
+                        <label for="overlap_percent">Overlap % (1–15, higher = less cutting)</label>
+                        <input type="number" id="overlap_percent" value="5" min="1" max="15">
+                    </div>
+                </div>
+
+                <!-- Advanced per-page control -->
+                <div style="margin-top: 1rem; border-top: 1px solid var(--border); padding-top: 1rem;">
+                    <label class="checkbox-wrapper">
+                        <input type="checkbox" id="per_page_split">
+                        <span>Advanced: specify strips per page individually</span>
+                    </label>
+                    <div class="per-page-options" id="per_page_options">
+                        <div class="form-group">
+                            <label for="per_page_splits">
+                                Comma-separated list (e.g. <code>3,2,3,3,2</code>). If fewer values than pages, last value repeats.
+                            </label>
+                            <textarea id="per_page_splits" placeholder="3,2,3,3,2"></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Process Button -->
+        <button id="start_btn" class="btn btn-primary" disabled>
+            <span id="btn_text">Start Processing</span>
+        </button>
+
+        <!-- Progress Card -->
+        <div class="card hidden" id="progress_card">
+            <div class="card-title">📊 Progress</div>
+            <div class="progress-container">
+                <div class="progress-bar"><div class="progress-fill" id="progress_fill"></div></div>
+                <div class="progress-text">
+                    <span id="progress_message">Initializing…</span>
+                    <span id="progress_percent">0%</span>
+                </div>
+            </div>
+            <div id="status_message" class="status-message status-info"></div>
+        </div>
+
+        <!-- Live Preview Card -->
+        <div class="card hidden" id="preview_card">
+            <div class="card-title">👁️ Live Output Stream</div>
+            <div class="preview" id="preview_container"><pre id="preview_content"></pre></div>
+        </div>
+
+        <!-- Results Card -->
+        <div class="card results" id="results_card">
+            <div class="results-icon">✅</div>
+            <h2>Processing Complete!</h2>
+            <p style="color: var(--text-muted); margin-top: 0.5rem;">Your Markdown document is ready.</p>
+            <a href="#" id="download_link" class="download-btn" target="_blank">
+                <span>⬇️</span>
+                <span>Download output.md</span>
+            </a>
+        </div>
+    </main>
+</div>
+
+<script>
+    // ── DOM ────────────────────────────────────────────────────────────────────
+    const dropzone       = document.getElementById('dropzone');
+    const fileInput      = document.getElementById('pdf_file');
+    const lmUrlInput     = document.getElementById('lm_url');
+    const modelIdInput   = document.getElementById('model_id');
+    const workingDir     = document.getElementById('working_dir');
+    const outputPath     = document.getElementById('output_path');
+    const enableSplit    = document.getElementById('enable_split');
+    const splitOptions   = document.getElementById('split_options');
+    const numStripsInput = document.getElementById('num_strips');
+    const overlapInput   = document.getElementById('overlap_percent');
+    const perPageSplit   = document.getElementById('per_page_split');
+    const perPageOptions = document.getElementById('per_page_options');
+    const perPageSplits  = document.getElementById('per_page_splits');
+
+    const startBtn        = document.getElementById('start_btn');
+    const btnText         = document.getElementById('btn_text');
+    const progressCard    = document.getElementById('progress_card');
+    const progressFill    = document.getElementById('progress_fill');
+    const progressMsg     = document.getElementById('progress_message');
+    const progressPct     = document.getElementById('progress_percent');
+    const statusMessage   = document.getElementById('status_message');
+    const resultsCard     = document.getElementById('results_card');
+    const downloadLink    = document.getElementById('download_link');
+    const previewCard     = document.getElementById('preview_card');
+    const previewContent  = document.getElementById('preview_content');
+    const previewContainer= document.getElementById('preview_container');
+
+    let selectedFile = null;
+    let pollingInterval = null;
+
+    // ── Event listeners ────────────────────────────────────────────────────────
+    dropzone.addEventListener('click', () => fileInput.click());
+
+    dropzone.addEventListener('dragover', e => {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+    });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', e => {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+        const f = e.dataTransfer.files[0];
+        if (f) handleFile(f);
+    });
+
+    fileInput.addEventListener('change', e => {
+        if (e.target.files[0]) handleFile(e.target.files[0]);
+    });
+
+    function handleFile(file) {
+        if (!file.name.toLowerCase().endsWith('.pdf')) {
+            alert('Please select a PDF file.'); return;
+        }
+        if (file.size > 100 * 1024 * 1024) {
+            alert('File too large – max 100 MB.'); return;
+        }
+        selectedFile = file;
+        dropzone.innerHTML = `<div class="dropzone-icon">📄</div><div class="dropzone-text">${file.name}</div><div class="dropzone-hint">Click to change file</div>`;
+        startBtn.disabled = false;
+    }
+
+    // Split option show/hide
+    function updateSplitVisibility() {
+        splitOptions.classList.toggle('visible', enableSplit.checked);
+        perPageOptions.classList.toggle('visible', enableSplit.checked && perPageSplit.checked);
+    }
+    enableSplit.addEventListener('change', updateSplitVisibility);
+    perPageSplit.addEventListener('change', updateSplitVisibility);
+
+    // ── Polling ────────────────────────────────────────────────────────────────
+    function startPolling() {
+        if (pollingInterval) clearInterval(pollingInterval);
+        pollingInterval = setInterval(updateProgress, 500);
+        updateProgress();
+    }
+    function stopPolling() {
+        if (pollingInterval) { clearInterval(pollingInterval); pollingInterval = null; }
+    }
+
+    async function updateProgress() {
+        try {
+            const resp = await fetch('/progress');
+            const data = await resp.json();
+
+            // Progress bar
+            progressFill.style.width = data.progress_percent + '%';
+            progressPct.textContent = Math.round(data.progress_percent) + '%';
+            progressMsg.textContent = data.message || 'Processing…';
+
+            // Status message
+            statusMessage.className = 'status-message';
+            if (data.status === 'error') {
+                statusMessage.classList.add('status-error');
+                statusMessage.textContent = data.error || 'Unknown error';
+                stopPolling(); resetButton();
+            } else if (data.status === 'complete') {
+                statusMessage.classList.add('status-success');
+                statusMessage.textContent = '✅ Processing complete!';
+                stopPolling(); showResults(data.output_path); resetButton();
+            } else {
+                statusMessage.classList.add('status-info');
+                statusMessage.textContent = 'Processing…';
+            }
+
+            // Preview auto-scroll
+            if (data.current_stream) {
+                previewCard.classList.remove('hidden');
+                previewContent.textContent = data.current_stream;
+                previewContainer.scrollTop = previewContainer.scrollHeight;
+            } else if (data.preview_lines && data.preview_lines.length) {
+                previewCard.classList.remove('hidden');
+                previewContent.textContent = data.preview_lines.join('\n');
+                previewContainer.scrollTop = previewContainer.scrollHeight;  // auto‑scroll
+            }
+
+        } catch (err) { console.error('Polling error:', err); }
+    }
+
+    function showResults(path) {
+        resultsCard.classList.add('visible');
+        downloadLink.href = '/download?path=' + encodeURIComponent(path);
+    }
+
+    function resetButton() {
+        startBtn.disabled = false;
+        btnText.textContent = 'Start Processing';
+    }
+    function disableButton() {
+        startBtn.disabled = true;
+        btnText.textContent = 'Processing…';
+    }
+
+    // ── Start upload ───────────────────────────────────────────────────────────
+    startBtn.addEventListener('click', async () => {
+        if (!selectedFile) return;
+
+        const fd = new FormData();
+        fd.append('pdf_file', selectedFile);
+        fd.append('lm_url', lmUrlInput.value.trim());
+        fd.append('model_id', modelIdInput.value.trim());
+        fd.append('working_dir', workingDir.value.trim());
+        fd.append('output_path', outputPath.value.trim());
+        fd.append('enable_split', enableSplit.checked ? 'on' : 'off');
+        fd.append('num_strips', numStripsInput.value);
+        fd.append('overlap_percent', overlapInput.value);
+
+        // Advanced per-page options
+        fd.append('per_page_split_enabled', perPageSplit.checked ? 'on' : 'off');
+        fd.append('per_page_splits', perPageSplits.value.trim());
+
+        disableButton();
+        progressCard.classList.remove('hidden');
+        resultsCard.classList.remove('visible');
+
+        try {
+            const r = await fetch('/upload', { method: 'POST', body: fd });
+            const d = await r.json();
+            if (!r.ok) throw new Error(d.error || 'Upload failed');
+            startPolling();
+        } catch (e) {
+            alert('Error: ' + e.message);
+            resetButton();
+        }
+    });
+
+    // Initialise UI state on load
+    document.addEventListener('DOMContentLoaded', updateSplitVisibility);
+</script>
+</body>
+</html>
